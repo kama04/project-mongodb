@@ -5,14 +5,19 @@ const createProductController = async (req, res) => {
   try {
     const { name, price, description } = req.body;
 
-    if (!name || !price || !description) {
+    if (!name || price === undefined || !description) {
       return res.status(400).json({
         message: 'Name, price and description are required.',
       });
     }
 
     const db = getDB();
-    const newProduct = Product({ name, price, description });
+    const newProduct = Product({
+      name,
+      price: Number(price),
+      description,
+    });
+
     const result = await db.collection('products').insertOne(newProduct);
 
     return res.status(201).json({
@@ -73,23 +78,23 @@ const createProductsController = async (req, res) => {
     });
   }
 };
+
 const updateProductController = async (req, res) => {
   try {
     const db = getDB();
     const { name } = req.params;
     const { price, description } = req.body;
 
-    if (!name || !price || !description) {
+    if (!name || price === undefined || !description) {
       return res.status(400).json({
         message: 'Name, price and description are required.',
       });
     }
 
     const query = { name };
-
     const update = {
       $set: {
-        price,
+        price: Number(price),
         description,
       },
     };
@@ -115,22 +120,22 @@ const updateProductController = async (req, res) => {
     });
   }
 };
+
 const updateProductsController = async (req, res) => {
   try {
     const db = getDB();
-    const { price} = req.body;
+    const { price } = req.body;
 
-    if (!price) {
+    if (price === undefined) {
       return res.status(400).json({
         message: 'New price is required.',
       });
     }
 
     const query = { price: { $lt: 30 } };
-
     const update = {
       $set: {
-        price: price,
+        price: Number(price),
       },
     };
 
@@ -142,7 +147,10 @@ const updateProductsController = async (req, res) => {
       });
     }
 
-    const updatedProducts = await db.collection('products').find({ price }).toArray();
+    const updatedProducts = await db
+      .collection('products')
+      .find({ price: Number(price) })
+      .toArray();
 
     return res.status(200).json({
       message: 'Products updated successfully.',
@@ -157,19 +165,24 @@ const updateProductsController = async (req, res) => {
     });
   }
 };
+
 const replaceProductController = async (req, res) => {
   try {
     const db = getDB();
-   
-    const {name, price, description } = req.body;
+    const { name, price, description } = req.body;
+
+    if (!name || price === undefined || !description) {
+      return res.status(400).json({
+        message: 'Name, price and description are required.',
+      });
+    }
 
     const query = { name: req.params.name };
-
     const replacement = {
-      name : name,
-      price,
+      name,
+      price: Number(price),
       description,
-      createdAt: new Date(), ь
+      createdAt: new Date(),
     };
 
     const result = await db.collection('products').replaceOne(query, replacement);
@@ -180,7 +193,8 @@ const replaceProductController = async (req, res) => {
       });
     }
 
-    const replacedProduct = await db.collection('products').findOne({ name: name });
+    const replacedProduct = await db.collection('products').findOne({ name });
+
     return res.status(200).json({
       message: 'Product replaced successfully.',
       matchedCount: result.matchedCount,
@@ -194,10 +208,10 @@ const replaceProductController = async (req, res) => {
     });
   }
 };
+
 const deleteProductController = async (req, res) => {
   try {
     const db = getDB();
-
     const query = { name: req.params.name };
 
     const result = await db.collection('products').deleteOne(query);
@@ -207,6 +221,7 @@ const deleteProductController = async (req, res) => {
         message: 'Product not found.',
       });
     }
+
     return res.status(200).json({
       message: 'Product deleted successfully.',
       deletedCount: result.deletedCount,
@@ -218,43 +233,45 @@ const deleteProductController = async (req, res) => {
     });
   }
 };
+
 const deleteProductsController = async (req, res) => {
   try {
     const db = getDB();
-
     const query = { price: { $lt: 30 } };
 
     const result = await db.collection('products').deleteMany(query);
 
     if (result.deletedCount === 0) {
       return res.status(404).json({
-        message: 'Product not found.',
+        message: 'Products not found.',
       });
     }
+
     return res.status(200).json({
-      message: 'Product deleted successfully.',
+      message: 'Products deleted successfully.',
       deletedCount: result.deletedCount,
     });
   } catch (error) {
     return res.status(500).json({
-      message: 'Failed to delete product.',
+      message: 'Failed to delete products.',
       error: error.message,
     });
   }
 };
+
 const findProductsController = async (req, res) => {
   try {
     const db = getDB();
-
     const query = { price: { $gt: 40 } };
 
     const result = await db.collection('products').find(query).toArray();
 
     if (result.length === 0) {
       return res.status(404).json({
-        message: 'Product not found.',
+        message: 'Products not found.',
       });
     }
+
     return res.status(200).json({
       message: 'Products found successfully.',
       products: result,
@@ -266,10 +283,10 @@ const findProductsController = async (req, res) => {
     });
   }
 };
+
 const findProductsByPriceRange = async (req, res) => {
   try {
     const db = getDB();
-
     const minPrice = parseFloat(req.query.minPrice);
     const maxPrice = parseFloat(req.query.maxPrice);
 
@@ -310,7 +327,16 @@ const findProductsByPriceRange = async (req, res) => {
     });
   }
 };
+
+
 module.exports = {
   createProductController,
-  createProductsController,updateProductsController,updateProductController,replaceProductController,deleteProductController,deleteProductsController,findProductsController,findProductsByPriceRange
+  createProductsController,
+  updateProductController,
+  updateProductsController,
+  replaceProductController,
+  deleteProductController,
+  deleteProductsController,
+  findProductsController,
+  findProductsByPriceRange,
 };
