@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="container">
+    <h1><%= title %></h1>
+    <p>Node.js + Express.js сервер з Passport Local Strategy та express-session.</p>
+
+    <% if (user) { %>
+      <div class="card success">
+        <h2>Користувач авторизований</h2>
+        <p>Email: <strong><%= user.email %></strong></p>
+      </div>
+    <% } else { %>
+      <div class="card">
+        <h2>Користувач ще не авторизований</h2>
+        <p>Використай Postman або Thunder Client для запитів на <code>/auth/register</code> та <code>/auth/login</code>.</p>
+      </div>
+    <% } %>
+
+    <section class="card">
+      <h2>Маршрути</h2>
+      <ul>
+        <li><code>POST /auth/register</code></li>
+        <li><code>POST /auth/login</code></li>
+        <li><code>POST /auth/logout</code></li>
+        <li><code>GET /protected</code></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
