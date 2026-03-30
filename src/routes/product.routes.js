@@ -9,6 +9,8 @@ const {
   deleteProductsController,
   findProductsController,
   findProductsByPriceRange,
+  streamProductsWithCursor,
+  getProductsStats,
 
 } = require('../controllers/product.controller');
 
@@ -28,5 +30,7 @@ router.delete('/delete-cheap', deleteProductsController);
 router.get('/find-expensive', findProductsController);
 router.get('/find-by-price-range', findProductsByPriceRange);
 
+router.get('/cursor-expensive', streamProductsWithCursor);
+router.get('/stats', getProductsStats);
 
 module.exports = router;

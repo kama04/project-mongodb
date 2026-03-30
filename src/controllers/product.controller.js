@@ -327,7 +327,91 @@ const findProductsByPriceRange = async (req, res) => {
     });
   }
 };
+const streamProductsWithCursor = async (req, res) => {
+  try {
+    const db = getDB();
+    const minPrice = Number(req.query.minPrice ?? 0);
+    const limit = Number(req.query.limit ?? 50);
 
+    const query = { price: { $gte: minPrice } };
+    const projection = { name: 1, price: 1, description: 1, createdAt: 1 };
+
+    const cursor = db
+      .collection('products')
+      .find(query, { projection })
+      .sort({ price: -1 })
+      .limit(limit);
+
+    const products = [];
+
+    for await (const doc of cursor) {
+      products.push(doc);
+    }
+
+    return res.status(200).json({
+      message: 'Products retrieved with cursor successfully.',
+      strategy: 'cursor',
+      filters: { minPrice, limit },
+      count: products.length,
+      products,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: 'Failed to retrieve products with cursor.',
+      error: error.message,
+    });
+  }
+};
+
+const getProductsStats = async (req, res) => {
+  try {
+    const db = getDB();
+
+    const pipeline = [
+      {
+        $group: {
+          _id: null,
+          totalProducts: { $sum: 1 },
+          averagePrice: { $avg: '$price' },
+          minPrice: { $min: '$price' },
+          maxPrice: { $max: '$price' },
+          totalPriceSum: { $sum: '$price' },
+          uniqueNames: { $addToSet: '$name' },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          totalProducts: 1,
+          averagePrice: { $round: ['$averagePrice', 2] },
+          minPrice: 1,
+          maxPrice: 1,
+          totalPriceSum: 1,
+          uniqueProductNamesCount: { $size: '$uniqueNames' },
+        },
+      },
+    ];
+
+    const result = await db.collection('products').aggregate(pipeline).toArray();
+
+    return res.status(200).json({
+      message: 'Product statistics retrieved successfully.',
+      stats: result[0] || {
+        totalProducts: 0,
+        averagePrice: 0,
+        minPrice: 0,
+        maxPrice: 0,
+        totalPriceSum: 0,
+        uniqueProductNamesCount: 0,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: 'Failed to retrieve product statistics.',
+      error: error.message,
+    });
+  }
+};
 
 module.exports = {
   createProductController,
@@ -339,4 +423,6 @@ module.exports = {
   deleteProductsController,
   findProductsController,
   findProductsByPriceRange,
+  streamProductsWithCursor,
+  getProductsStats,
 };
