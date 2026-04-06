@@ -1,30 +1,24 @@
-const { MongoClient } = require('mongodb');
+const mongoose = require('mongoose');
 require('dotenv').config();
 
 const uri = process.env.MONGO_URI;
 const dbName = process.env.DB_NAME || 'passport-app';
 
-const client = new MongoClient(uri);
-let db;
+if (!uri) {
+  throw new Error('MONGO_URI is not defined in environment variables.');
+}
 
 const connectDB = async () => {
-  if (db) return db;
-
-  await client.connect();
-  db = client.db(dbName);
-  console.log(`MongoDB connected: ${dbName}`);
-  return db;
-};
-
-const getDB = () => {
-  if (!db) {
-    throw new Error('Database not initialized. Call connectDB() before using getDB().');
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
   }
-  return db;
+
+  await mongoose.connect(uri, {
+    dbName,
+  });
+
+  console.log(`MongoDB connected with Mongoose: ${dbName}`);
+  return mongoose.connection;
 };
 
-module.exports = {
-  connectDB,
-  getDB,
-  client,
-};
+module.exports = { connectDB, mongoose };

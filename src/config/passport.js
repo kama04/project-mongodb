@@ -1,7 +1,7 @@
 const passport = require('passport');
 const LocalStrategy = require('passport-local').Strategy;
 const bcrypt = require('bcrypt');
-const { getDB } = require('./db');
+const User = require('../models/user.model');
 
 passport.use(
   new LocalStrategy(
@@ -11,8 +11,11 @@ passport.use(
     },
     async (email, password, done) => {
       try {
-        const db = getDB();
-        const user = await db.collection('users').findOne({ email });
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const user = await User.findOne({ email: normalizedEmail })
+          .select('+password')
+          .lean();
 
         if (!user) {
           return done(null, false, { message: 'Invalid email or password' });
@@ -38,8 +41,7 @@ passport.serializeUser((user, done) => {
 
 passport.deserializeUser(async (email, done) => {
   try {
-    const db = getDB();
-    const user = await db.collection('users').findOne({ email });
+    const user = await User.findOne({ email }).lean();
 
     if (!user) {
       return done(null, false);

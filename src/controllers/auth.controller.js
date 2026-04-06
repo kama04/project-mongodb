@@ -1,6 +1,6 @@
 const bcrypt = require('bcrypt');
 const passport = require('passport');
-const { getDB } = require('../config/db');
+const User = require('../models/user.model');
 
 const register = async (req, res) => {
   try {
@@ -12,10 +12,10 @@ const register = async (req, res) => {
       });
     }
 
-    const db = getDB();
-    const usersCollection = db.collection('users');
+    const normalizedEmail = email.trim().toLowerCase();
 
-    const existingUser = await usersCollection.findOne({ email });
+    const existingUser = await User.findOne({ email: normalizedEmail }).lean();
+
     if (existingUser) {
       return res.status(409).json({
         message: 'User with this email already exists.',
@@ -24,17 +24,14 @@ const register = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const newUser = {
-      email,
+    const newUser = await User.create({
+      email: normalizedEmail,
       password: hashedPassword,
-      createdAt: new Date(),
-    };
-
-    const result = await usersCollection.insertOne(newUser);
+    });
 
     return res.status(201).json({
       message: 'User registered successfully.',
-      insertedId: result.insertedId,
+      insertedId: newUser._id,
       user: {
         email: newUser.email,
       },
@@ -88,6 +85,7 @@ const logout = (req, res, next) => {
       }
 
       res.clearCookie('connect.sid');
+
       return res.status(200).json({
         message: 'Logout successful.',
       });
@@ -95,8 +93,4 @@ const logout = (req, res, next) => {
   });
 };
 
-module.exports = {
-  register,
-  login,
-  logout,
-};
+module.exports = { register, login, logout };

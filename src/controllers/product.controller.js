@@ -1,5 +1,4 @@
-const { getDB } = require('../config/db');
-const { Product } = require('../models/products.model');
+const Product = require('../models/products.model');
 
 const createProductController = async (req, res) => {
   try {
@@ -11,19 +10,16 @@ const createProductController = async (req, res) => {
       });
     }
 
-    const db = getDB();
-    const newProduct = Product({
+    const newProduct = await Product.create({
       name,
       price: Number(price),
       description,
     });
 
-    const result = await db.collection('products').insertOne(newProduct);
-
     return res.status(201).json({
       message: 'Product created successfully.',
-      insertedId: result.insertedId,
-      product: newProduct,
+      insertedId: newProduct._id,
+      product: newProduct.toObject(),
     });
   } catch (error) {
     return res.status(500).json({
@@ -35,41 +31,35 @@ const createProductController = async (req, res) => {
 
 const createProductsController = async (req, res) => {
   try {
-    const db = getDB();
-
     const newProducts = [
       {
         name: 'Book',
         price: 40,
         description: 'A fascinating novel about adventure and discovery.',
-        createdAt: new Date(),
       },
       {
         name: 'Guide to Web Development',
         price: 50,
         description: 'A comprehensive guide to web development.',
-        createdAt: new Date(),
       },
       {
         name: 'Software Engineering Handbook',
         price: 33,
         description: 'A practical handbook for software engineers.',
-        createdAt: new Date(),
       },
       {
         name: 'Advanced Web Development',
         price: 15,
         description: 'A detailed guide to advanced web development.',
-        createdAt: new Date(),
       },
     ];
 
-    const result = await db.collection('products').insertMany(newProducts);
+    const createdProducts = await Product.insertMany(newProducts);
 
     return res.status(201).json({
       message: 'Products created successfully.',
-      insertedIds: result.insertedIds,
-      products: newProducts,
+      insertedIds: createdProducts.map((product) => product._id),
+      products: createdProducts.map((product) => product.toObject()),
     });
   } catch (error) {
     return res.status(500).json({
@@ -81,7 +71,6 @@ const createProductsController = async (req, res) => {
 
 const updateProductController = async (req, res) => {
   try {
-    const db = getDB();
     const { name } = req.params;
     const { price, description } = req.body;
 
@@ -91,23 +80,25 @@ const updateProductController = async (req, res) => {
       });
     }
 
-    const query = { name };
-    const update = {
-      $set: {
-        price: Number(price),
-        description,
+    const updatedProduct = await Product.findOneAndUpdate(
+      { name },
+      {
+        $set: {
+          price: Number(price),
+          description,
+        },
       },
-    };
+      {
+        new: true,
+        runValidators: true,
+      }
+    ).lean();
 
-    const result = await db.collection('products').updateOne(query, update);
-
-    if (result.matchedCount === 0) {
+    if (!updatedProduct) {
       return res.status(404).json({
         message: 'Product not found.',
       });
     }
-
-    const updatedProduct = await db.collection('products').findOne({ name });
 
     return res.status(200).json({
       message: 'Product updated successfully.',
@@ -123,7 +114,6 @@ const updateProductController = async (req, res) => {
 
 const updateProductsController = async (req, res) => {
   try {
-    const db = getDB();
     const { price } = req.body;
 
     if (price === undefined) {
@@ -132,14 +122,13 @@ const updateProductsController = async (req, res) => {
       });
     }
 
-    const query = { price: { $lt: 30 } };
-    const update = {
-      $set: {
-        price: Number(price),
-      },
-    };
+    const normalizedPrice = Number(price);
 
-    const result = await db.collection('products').updateMany(query, update);
+    const result = await Product.updateMany(
+      { price: { $lt: 30 } },
+      { $set: { price: normalizedPrice } },
+      { runValidators: true }
+    );
 
     if (result.matchedCount === 0) {
       return res.status(404).json({
@@ -147,10 +136,7 @@ const updateProductsController = async (req, res) => {
       });
     }
 
-    const updatedProducts = await db
-      .collection('products')
-      .find({ price: Number(price) })
-      .toArray();
+    const updatedProducts = await Product.find({ price: normalizedPrice }).lean();
 
     return res.status(200).json({
       message: 'Products updated successfully.',
@@ -168,7 +154,6 @@ const updateProductsController = async (req, res) => {
 
 const replaceProductController = async (req, res) => {
   try {
-    const db = getDB();
     const { name, price, description } = req.body;
 
     if (!name || price === undefined || !description) {
@@ -177,28 +162,30 @@ const replaceProductController = async (req, res) => {
       });
     }
 
-    const query = { name: req.params.name };
-    const replacement = {
-      name,
-      price: Number(price),
-      description,
-      createdAt: new Date(),
-    };
+    const replacedProduct = await Product.findOneAndReplace(
+      { name: req.params.name },
+      {
+        name,
+        price: Number(price),
+        description,
+        createdAt: new Date(),
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    ).lean();
 
-    const result = await db.collection('products').replaceOne(query, replacement);
-
-    if (result.matchedCount === 0) {
+    if (!replacedProduct) {
       return res.status(404).json({
         message: 'Product not found.',
       });
     }
 
-    const replacedProduct = await db.collection('products').findOne({ name });
-
     return res.status(200).json({
       message: 'Product replaced successfully.',
-      matchedCount: result.matchedCount,
-      modifiedCount: result.modifiedCount,
+      matchedCount: 1,
+      modifiedCount: 1,
       product: replacedProduct,
     });
   } catch (error) {
@@ -211,10 +198,7 @@ const replaceProductController = async (req, res) => {
 
 const deleteProductController = async (req, res) => {
   try {
-    const db = getDB();
-    const query = { name: req.params.name };
-
-    const result = await db.collection('products').deleteOne(query);
+    const result = await Product.deleteOne({ name: req.params.name });
 
     if (result.deletedCount === 0) {
       return res.status(404).json({
@@ -236,10 +220,7 @@ const deleteProductController = async (req, res) => {
 
 const deleteProductsController = async (req, res) => {
   try {
-    const db = getDB();
-    const query = { price: { $lt: 30 } };
-
-    const result = await db.collection('products').deleteMany(query);
+    const result = await Product.deleteMany({ price: { $lt: 30 } });
 
     if (result.deletedCount === 0) {
       return res.status(404).json({
@@ -261,12 +242,9 @@ const deleteProductsController = async (req, res) => {
 
 const findProductsController = async (req, res) => {
   try {
-    const db = getDB();
-    const query = { price: { $gt: 40 } };
+    const products = await Product.find({ price: { $gt: 40 } }).lean();
 
-    const result = await db.collection('products').find(query).toArray();
-
-    if (result.length === 0) {
+    if (products.length === 0) {
       return res.status(404).json({
         message: 'Products not found.',
       });
@@ -274,7 +252,7 @@ const findProductsController = async (req, res) => {
 
     return res.status(200).json({
       message: 'Products found successfully.',
-      products: result,
+      products,
     });
   } catch (error) {
     return res.status(500).json({
@@ -286,7 +264,6 @@ const findProductsController = async (req, res) => {
 
 const findProductsByPriceRange = async (req, res) => {
   try {
-    const db = getDB();
     const minPrice = parseFloat(req.query.minPrice);
     const maxPrice = parseFloat(req.query.maxPrice);
 
@@ -296,21 +273,18 @@ const findProductsByPriceRange = async (req, res) => {
       });
     }
 
-    const query = {
-      price: {
-        $gte: minPrice,
-        $lte: maxPrice,
+    const products = await Product.find(
+      {
+        price: { $gte: minPrice, $lte: maxPrice },
       },
-    };
+      {
+        name: 1,
+        price: 1,
+        _id: 0,
+      }
+    ).lean();
 
-    const projection = { name: 1, price: 1, _id: 0 };
-
-    const result = await db
-      .collection('products')
-      .find(query, { projection })
-      .toArray();
-
-    if (result.length === 0) {
+    if (products.length === 0) {
       return res.status(404).json({
         message: 'Products not found.',
       });
@@ -318,7 +292,7 @@ const findProductsByPriceRange = async (req, res) => {
 
     return res.status(200).json({
       message: 'Products found successfully.',
-      products: result,
+      products,
     });
   } catch (error) {
     return res.status(500).json({
@@ -328,6 +302,87 @@ const findProductsByPriceRange = async (req, res) => {
   }
 };
 
+const streamProductsWithCursor = async (req, res) => {
+  try {
+    const minPrice = Number(req.query.minPrice ?? 0);
+    const limit = Number(req.query.limit ?? 50);
+
+    const cursor = Product.find(
+      { price: { $gte: minPrice } },
+      { name: 1, price: 1, description: 1, createdAt: 1 }
+    )
+      .sort({ price: -1 })
+      .limit(limit)
+      .lean()
+      .cursor();
+
+    const products = [];
+
+    for await (const doc of cursor) {
+      products.push(doc);
+    }
+
+    return res.status(200).json({
+      message: 'Products retrieved with cursor successfully.',
+      strategy: 'cursor',
+      filters: { minPrice, limit },
+      count: products.length,
+      products,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: 'Failed to retrieve products with cursor.',
+      error: error.message,
+    });
+  }
+};
+
+const getProductsStats = async (req, res) => {
+  try {
+    const result = await Product.aggregate([
+      {
+        $group: {
+          _id: null,
+          totalProducts: { $sum: 1 },
+          averagePrice: { $avg: '$price' },
+          minPrice: { $min: '$price' },
+          maxPrice: { $max: '$price' },
+          totalPriceSum: { $sum: '$price' },
+          uniqueNames: { $addToSet: '$name' },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          totalProducts: 1,
+          averagePrice: { $round: ['$averagePrice', 2] },
+          minPrice: 1,
+          maxPrice: 1,
+          totalPriceSum: 1,
+          uniqueProductNamesCount: { $size: '$uniqueNames' },
+        },
+      },
+    ]);
+
+    return res.status(200).json({
+      message: 'Product statistics retrieved successfully.',
+      stats:
+        result[0] || {
+          totalProducts: 0,
+          averagePrice: 0,
+          minPrice: 0,
+          maxPrice: 0,
+          totalPriceSum: 0,
+          uniqueProductNamesCount: 0,
+        },
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: 'Failed to retrieve product statistics.',
+      error: error.message,
+    });
+  }
+};
 
 module.exports = {
   createProductController,
@@ -339,4 +394,6 @@ module.exports = {
   deleteProductsController,
   findProductsController,
   findProductsByPriceRange,
+  streamProductsWithCursor,
+  getProductsStats,
 };
